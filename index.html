@@ -297,7 +297,39 @@ async function importCiqual(file) {
 }
 
 
-function searchFoods(q){q=q.trim().toLocaleLowerCase('fr');if(!q||!state.ciqual.length)return[];return state.ciqual.filter(x=>x.name.toLocaleLowerCase('fr').includes(q)).slice(0,20)}
+
+function normalizeSearch(text) {
+    return String(text ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+}
+
+function searchFoods(q) {
+    q = normalizeSearch(q);
+
+    if (!q || !state.ciqual.length) return [];
+
+    const words = q.split(/\s+/);
+
+    return state.ciqual
+        .filter(food => {
+            const name = normalizeSearch(food.name);
+            return words.every(word => name.includes(word));
+        })
+        .sort((a, b) => {
+            const rank = food => {
+                const name = normalizeSearch(food.name);
+                return name === q ? 0 :
+                       name.startsWith(q) ? 1 : 2;
+            };
+
+            return rank(a) - rank(b) ||
+                   a.name.localeCompare(b.name, "fr");
+        })
+        .slice(0, 30);
+}
 function addFood(idx){let f=searchResults[idx],g=Math.max(1,n(el('grams')?.value||100)),m=g/100;day().foods.push({name:f.name,grams:g,kcal:f.kcal*m,p:f.p*m,c:f.c*m,f:f.f*m});save();tab='journal';render()}
 function drawBars(canvasId,labels,values,max){let c=el(canvasId);if(!c)return;let ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);let pad=30,bottom=35,plotH=h-pad-bottom,barW=Math.max(8,(w-pad*2)/Math.max(1,labels.length)*.55),gap=(w-pad*2)/Math.max(1,labels.length);ctx.strokeStyle='#d6e0e5';ctx.fillStyle='#607782';ctx.font='11px system-ui';ctx.textAlign='center';for(let i=0;i<5;i++){let y=pad+plotH*i/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-8,y);ctx.stroke()}values.forEach((v,i)=>{let x=pad+gap*i+gap/2-barW/2,bh=Math.max(0,plotH*v/Math.max(1,max));ctx.fillStyle='#0e7c86';ctx.fillRect(x,pad+plotH-bh,barW,bh);ctx.fillStyle='#607782';ctx.fillText(labels[i],x+barW/2,h-12)})}
 function drawCharts(){let keys=Object.keys(state.days).sort().slice(-14),vals=keys.map(k=>totals(k).kcal);drawBars('calChart',keys.map(k=>k.slice(5)),vals,Math.max(kcalTarget()*1.25,...vals,1));let t=totals(),mac=[t.p*4,t.c*4,t.f*9],sum=mac.reduce((a,b)=>a+b,0),c=el('macroChart');if(c){let ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);let cols=['#0e7c86','#f2a33a','#c4472f'],names=['Protéines','Glucides','Lipides'],x=20,y=25,bw=w-40;mac.forEach((v,i)=>{let yy=y+i*62;ctx.fillStyle='#d6e0e5';ctx.fillRect(x,yy,bw,18);ctx.fillStyle=cols[i];ctx.fillRect(x,yy,bw*(sum?v/sum:0),18);ctx.fillStyle='#12303f';ctx.font='13px system-ui';ctx.fillText(`${names[i]} · ${fmt([t.p,t.c,t.f][i],1)} g`,x,yy-5)})}let wk=Object.keys(state.weights).sort(),wv=wk.map(k=>state.weights[k]);drawBars('weightChart',wk.map(k=>k.slice(5)),wv,Math.max(...wv,1)*1.1)}
@@ -318,7 +350,36 @@ if(b.id==='clearCiqual'&&confirm('Retirer la base Ciqual enregistrée ?')){state
 el('view').addEventListener('change',e=>{if(e.target.id==='ciqualFile'&&e.target.files[0])importCiqual(e.target.files[0]).catch(err=>alert('Import impossible : '+err.message));if(e.target.id==='restoreFile'&&e.target.files[0]){let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.profile||!x.days)throw Error('Fichier de sauvegarde non reconnu');if(confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')){state=x;save();render();el('restoreStatus').textContent='Sauvegarde restaurée.'}}catch(err){alert('Restauration impossible : '+err.message)}};r.readAsText(e.target.files[0])}});
 el('view').addEventListener('input',e=>{if(e.target.id==='quickSearch'){let r=searchFoods(e.target.value).slice(0,8);el('quickResults').innerHTML=r.map(f=>`<div class="food"><div><b>${safe(f.name)}</b><small>${fmt(f.kcal)} kcal / 100 g</small></div></div>`).join('')||'<p class="sub">Aucun résultat.</p>'}});
 
-window.addEventListener('resize', () => {
+
+el("view").addEventListener("input", e => {
+
+    if (e.target.id !== "foodSearch") return;
+
+    searchResults = searchFoods(e.target.value);
+
+    el("searchOut").innerHTML = searchResults.map((f, i) => `
+        <div class="food">
+            <div>
+                <b>${safe(f.name)}</b>
+                <small>
+                    ${f.kcal == null ? "N/D" : fmt(f.kcal)} kcal
+                    · P ${f.p == null ? "N/D" : fmt(f.p, 1)} g
+                    · G ${f.c == null ? "N/D" : fmt(f.c, 1)} g
+                    · L ${f.f == null ? "N/D" : fmt(f.f, 1)} g
+                    / 100 g
+                </small>
+            </div>
+
+            <button data-add-ciqual="${i}">
+                Ajouter
+            </button>
+        </div>
+    `).join("") || `
+        <p class="sub">Aucun aliment trouvé.</p>
+    `;
+});
+
+    window.addEventListener('resize', () => {
     if (tab === 'charts') drawCharts();
 });
 
