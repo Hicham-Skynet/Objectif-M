@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7c86">
+<title>Objectif-M — nutrition & activité</title>
+<style>
+:root{--bg:#eef3f5;--card:#fff;--ink:#12303f;--muted:#607782;--line:#d6e0e5;--accent:#0e7c86;--soft:#ddf0f1;--orange:#f2a33a;--red:#c4472f;--green:#287b58;--shadow:0 8px 26px #173b4a0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{max-width:1100px;margin:auto;padding:22px 20px 10px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{font-size:26px;margin:0;letter-spacing:-.7px}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:12px 0 6px}
+.sub{color:var(--muted);font-size:13px}.datebar{display:flex;align-items:center;gap:8px;font-weight:700}
+main{max-width:1100px;margin:auto;padding:10px 20px 50px}
+button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:white;font-weight:700}
+button.secondary{background:var(--soft);color:var(--ink)}button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);padding:7px 11px}
+button.danger{background:#fff0ed;color:var(--red)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs{display:flex;gap:6px;overflow-x:auto;background:var(--card);border:1px solid var(--line);padding:5px;border-radius:14px;margin:12px 0 16px}
+.tabs button{flex:1;min-width:max-content;background:transparent;color:var(--muted);padding:10px 14px}.tabs button.active{background:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}.card{grid-column:span 12;background:var(--card);border:1px solid var(--line);border-radius:17px;padding:17px;box-shadow:var(--shadow);min-width:0}
+.span6{grid-column:span 6}.span4{grid-column:span 4}.span8{grid-column:span 8}
+.hero{display:grid;grid-template-columns:170px 1fr;gap:22px;align-items:center}.ring{width:160px;height:160px;position:relative}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring .center{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring strong{font-size:30px;line-height:1}.ring small{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:var(--bg);padding:12px;border-radius:12px}.stat b{display:block;font-size:21px}.stat small{color:var(--muted)}
+.fieldgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.field{display:grid;gap:4px;color:var(--muted);font-size:13px}.field input,.field select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+.row{display:flex;gap:9px;align-items:end;flex-wrap:wrap}.row>*{flex:1;min-width:130px}.row button{flex:0 0 auto}
+.foodlist{margin-top:12px}.food{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.food:last-child{border:0}.food small{display:block;color:var(--muted)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill{border-radius:99px;background:var(--soft);color:var(--ink);padding:5px 10px;font-size:12px;font-weight:700}
+.macro{display:grid;grid-template-columns:80px 1fr 70px;gap:10px;align-items:center;margin:10px 0}.track{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.track i{display:block;height:100%;background:var(--accent);border-radius:99px}
+canvas{width:100%;height:230px;display:block}.note{font-size:12px;color:var(--muted)}.hidden{display:none!important}.status{padding:10px;border-radius:10px;background:var(--soft);margin-top:10px;font-size:13px}
+footer{max-width:1100px;margin:0 auto;padding:0 20px 28px;color:var(--muted);font-size:12px}
+@media(max-width:720px){header{padding:16px 14px 6px}main{padding:8px 14px 32px}.span6,.span4,.span8{grid-column:span 12}.hero{grid-template-columns:1fr;justify-items:center}.stats{width:100%}.fieldgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs button{padding:9px 11px}.card{padding:14px}}
+@media(max-width:390px){.fieldgrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker
+            .register("./sw.js")
+            .then(reg => console.log("PWA active", reg))
+            .catch(err => console.error("Erreur PWA", err));
+    });
+}
+</script>
+<body>
+<header><div><h1>Objectif-M</h1><div class="sub">Suivi nutritionnel, repas et activité</div></div>
+<div class="datebar"><button class="ghost" id="prev">‹</button><span id="dateLabel"></span><button class="ghost" id="next">›</button></div></header>
+<main>
+<section class="card hero" id="summary"></section>
+<nav class="tabs" id="tabs">
+<button class="active" data-tab="journal">Journal</button><button data-tab="foods">Aliments Ciqual</button><button data-tab="activity">Activité</button><button data-tab="charts">Statistiques</button><button data-tab="profile">Profil</button><button data-tab="backup">Sauvegarde</button>
+</nav>
+<div id="view"></div>
+</main>
+<footer>Les valeurs nutritionnelles sont des moyennes indicatives. Cette application ne remplace pas un avis médical ou diététique. Source alimentaire : Anses, Table Ciqual 2025, DOI 10.57745/RDMHWY.</footer>
+<script>
+const KEY='equilibre_v2';
+const today=()=>new Date().toISOString().slice(0,10);
+let state={profile:{sex:'m',age:40,height:175,weight:80,goalWeight:75,rate:.25,goalP:120,goalC:220,goalF:70},days:{},weights:{},ciqual:[],ciqualVersion:'',steps:{}};
+let date=today(),tab='journal',searchResults=[];
+try{const old=JSON.parse(localStorage.getItem(KEY));if(old)state={...state,...old,profile:{...state.profile,...old.profile}}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch(e){alert("Stockage plein. Exportez une sauvegarde puis réessayez.");return false}}
+function day(k=date){return state.days[k]||(state.days[k]={foods:[],steps:0,exercise:[]})}
+function n(v){let x=Number(v);return Number.isFinite(x)?x:0}
+function fmt(v,d=0){return n(v).toLocaleString('fr-FR',{maximumFractionDigits:d})}
+function kcalTarget(){let p=state.profile,bmr=10*p.weight+6.25*p.height-5*p.age+(p.sex==='m'?5:-161);return Math.round(Math.max(p.sex==='m'?1500:1200,bmr*1.2-p.rate*7700/7))}
+function totals(k=date){let d=state.days[k]||{foods:[],steps:0,exercise:[]};let t={kcal:0,p:0,c:0,f:0};d.foods.forEach(x=>{t.kcal+=n(x.kcal);t.p+=n(x.p);t.c+=n(x.c);t.f+=n(x.f)});return t}
+function burned(k=date){let d=state.days[k]||{steps:0,exercise:[]};return Math.round(n(d.steps)*.04*state.profile.weight/70)+d.exercise.reduce((a,x)=>a+n(x.kcal),0)}
+function el(id){return document.getElementById(id)}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderSummary(){let t=totals(),target=kcalTarget()+burned(),left=target-t.kcal,pr=Math.min(1,t.kcal/Math.max(1,target)),circ=2*Math.PI*57;
+el('dateLabel').textContent=new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+el('summary').innerHTML=`<div class="ring"><svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="57" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="65" cy="65" r="57" fill="none" stroke="${left<0?'var(--red)':'var(--accent)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pr)}"/></svg><div class="center"><strong>${fmt(Math.abs(left))}</strong><small>${left<0?'kcal en trop':'kcal restantes'}</small></div></div><div style="width:100%"><h2>Résumé du jour</h2><div class="stats"><div class="stat"><small>Objectif + activité</small><b>${fmt(target)}</b><small>kcal</small></div><div class="stat"><small>Consommées</small><b>${fmt(t.kcal)}</b><small>kcal</small></div><div class="stat"><small>Activité estimée</small><b>${fmt(burned())}</b><small>kcal</small></div></div><div class="pills" style="margin-top:12px"><span class="pill">Protéines ${fmt(t.p,1)} g</span><span class="pill">Glucides ${fmt(t.c,1)} g</span><span class="pill">Lipides ${fmt(t.f,1)} g</span></div></div>`}
+function macroBars(t){let p=state.profile;return [['Protéines',t.p,p.goalP],['Glucides',t.c,p.goalC],['Lipides',t.f,p.goalF]].map(([name,v,g])=>`<div class="macro"><b>${name}</b><div class="track"><i style="width:${Math.min(100,v/Math.max(1,g)*100)}%"></i></div><span>${fmt(v,1)} / ${fmt(g)} g</span></div>`).join('')}
+function journal(){let d=day(),t=totals();return `<div class="grid"><section class="card span8"><h2>Ajouter un aliment</h2><div class="row"><label class="field" style="flex:3">Rechercher dans Ciqual<input id="foodSearch" placeholder="Ex. pomme, riz cuit, poulet…" autocomplete="off"></label><label class="field">Quantité (g)<input id="grams" type="number" min="1" value="100"></label><button id="searchFood">Rechercher</button></div><div class="note">Importez d'abord la table officielle dans l'onglet « Aliments Ciqual ». Les valeurs sont calculées pour la quantité saisie.</div><div id="searchOut" class="foodlist"></div></section><section class="card span4"><h2>Macros du jour</h2>${macroBars(t)}<p class="note">Objectifs modifiables dans Profil. Les glucides correspondent à la colonne Ciqual disponible.</p></section><section class="card"><h2>Aliments consommés</h2>${d.foods.length?d.foods.map((f,i)=>`<div class="food"><div><b>${safe(f.name)}</b><small>${fmt(f.grams)} g · P ${fmt(f.p,1)} g · G ${fmt(f.c,1)} g · L ${fmt(f.f,1)} g</small></div><div style="text-align:right"><b>${fmt(f.kcal)} kcal</b><br><button class="ghost" data-del-food="${i}">Supprimer</button></div></div>`).join(''):'<p class="sub">Aucun aliment enregistré pour cette journée.</p>'}</section></div>`}
+function foodsPage(){return `<div class="grid"><section class="card span8"><h2>Base officielle Ciqual 2025</h2><p>Chargez le fichier Excel officiel téléchargé depuis l'Anses / Recherche Data Gouv. L'application lit l'onglet « composition nutritionnelle » et conserve une version allégée des aliments sur cet appareil.</p><div class="row"><label class="field">Fichier Ciqual (.xlsx ou .xls)<input type="file" id="ciqualFile" accept=".xlsx,.xls"></label><button class="secondary" id="clearCiqual">Retirer la base</button></div><div id="ciqualStatus" class="status">${state.ciqual.length?`${fmt(state.ciqual.length)} aliments Ciqual enregistrés (${safe(state.ciqualVersion||'version non précisée')}).`:'Aucune base Ciqual importée pour le moment.'}</div><p class="note">Téléchargement officiel : <a href="https://entrepot.recherche.data.gouv.fr/dataset.xhtml?persistentId=doi:10.57745/RDMHWY" target="_blank" rel="noopener">Table Ciqual 2025 — Recherche Data Gouv</a>. Source à citer : Anses. 2025. Table de composition nutritionnelle des aliments Ciqual.</p></section><section class="card span4"><h2>Recherche rapide</h2><label class="field">Nom de l'aliment<input id="quickSearch" placeholder="Commencez à taper…"></label><div id="quickResults" class="foodlist"></div></section><section class="card"><h2>Comment sont utilisées les données ?</h2><p class="sub">Les valeurs de la table sont généralement exprimées pour 100 g de partie comestible. Les quantités ajoutées au journal sont recalculées au prorata du poids saisi. Les valeurs absentes ou non quantifiées restent à zéro dans les totaux et ne doivent pas être interprétées comme une absence réelle du nutriment.</p></section></div>`}
+function activity(){let d=day();return `<div class="grid"><section class="card span6"><h2>Pas quotidiens</h2><div class="row"><label class="field">Nombre de pas<input id="steps" type="number" min="0" value="${n(d.steps)}"></label><button id="saveSteps">Enregistrer</button></div><p class="sub">Estimation énergétique indicative : environ 0,04 kcal par pas, ajustée au poids du profil.</p></section><section class="card span6"><h2>Ajouter un exercice</h2><div class="row"><label class="field">Activité<input id="exerciseName" placeholder="Marche, vélo, natation…"></label><label class="field">Durée (min)<input id="exerciseMin" type="number" min="1" value="30"></label><label class="field">Calories estimées<input id="exerciseKcal" type="number" min="0" value="120"></label><button id="addExercise">Ajouter</button></div></section><section class="card"><h2>Activités enregistrées</h2>${d.exercise.length?d.exercise.map((x,i)=>`<div class="food"><div><b>${safe(x.name)}</b><small>${fmt(x.min)} minutes</small></div><div>${fmt(x.kcal)} kcal <button class="ghost" data-del-ex="${i}">Supprimer</button></div></div>`).join(''):'<p class="sub">Aucun exercice enregistré.</p>'}</section></div>`}
+function charts(){let keys=Object.keys(state.days).sort().slice(-14),vals=keys.map(k=>({date:k,...totals(k)}));return `<div class="grid"><section class="card span6"><h2>Calories consommées — 14 derniers jours</h2><canvas id="calChart" height="230"></canvas><p class="note">Les journées sans saisie ne sont pas représentées.</p></section><section class="card span6"><h2>Répartition des macros — aujourd'hui</h2><canvas id="macroChart" height="230"></canvas></section><section class="card"><h2>Évolution du poids</h2><div class="row"><label class="field">Date<input type="date" id="weightDate" value="${date}"></label><label class="field">Poids (kg)<input type="number" step=".1" id="weightValue" placeholder="ex. 78,5"></label><button id="addWeight">Enregistrer la pesée</button></div><canvas id="weightChart" height="230"></canvas><div class="sub">${Object.keys(state.weights).length} pesée(s) enregistrée(s). Objectif : ${fmt(state.profile.goalWeight,1)} kg.</div></section></div>`}
+function profile(){let p=state.profile;return `<div class="grid"><section class="card span8"><h2>Profil et objectifs</h2><div class="fieldgrid"><label class="field">Sexe<select id="sex"><option value="m" ${p.sex==='m'?'selected':''}>Homme</option><option value="f" ${p.sex==='f'?'selected':''}>Femme</option></select></label><label class="field">Âge<input id="age" type="number" value="${p.age}"></label><label class="field">Taille (cm)<input id="height" type="number" value="${p.height}"></label><label class="field">Poids actuel (kg)<input id="weight" type="number" step=".1" value="${p.weight}"></label><label class="field">Poids objectif (kg)<input id="goalWeight" type="number" step=".1" value="${p.goalWeight}"></label><label class="field">Rythme souhaité<select id="rate"><option value=".25" ${p.rate==.25?'selected':''}>Doux : 0,25 kg/semaine</option><option value=".5" ${p.rate==.5?'selected':''}>Modéré : 0,5 kg/semaine</option><option value=".75" ${p.rate==.75?'selected':''}>Soutenu : 0,75 kg/semaine</option></select></label><label class="field">Protéines (g/j)<input id="goalP" type="number" value="${p.goalP}"></label><label class="field">Glucides (g/j)<input id="goalC" type="number" value="${p.goalC}"></label><label class="field">Lipides (g/j)<input id="goalF" type="number" value="${p.goalF}"></label></div><p><button id="saveProfile">Enregistrer le profil</button></p></section><section class="card span4"><h2>Budget estimé</h2><div style="font-size:32px;font-weight:800">${fmt(kcalTarget())} kcal</div><p class="sub">Estimation basée sur Mifflin-St Jeor avec un facteur d'activité sédentaire, puis ajustée selon le rythme choisi. À personnaliser avec prudence.</p></section></div>`}
+function backup(){return `<div class="grid"><section class="card span6"><h2>Sauvegarder mes données</h2><p>Exportez le profil, les journaux alimentaires, les pesées et la base Ciqual importée dans un fichier JSON.</p><button id="exportBackup">Télécharger ma sauvegarde</button></section><section class="card span6"><h2>Restaurer une sauvegarde</h2><p>Choisissez un fichier JSON précédemment exporté. La restauration remplace les données actuellement présentes sur cet appareil.</p><label class="field">Fichier de sauvegarde (.json)<input type="file" id="restoreFile" accept=".json,application/json"></label><div id="restoreStatus" class="note"></div></section><section class="card"><h2>Confidentialité et limites</h2><p class="sub">Les données sont stockées dans le navigateur de cet appareil (localStorage). Elles ne sont pas envoyées à un serveur. Pensez à exporter régulièrement une sauvegarde. Effacer les données du navigateur peut supprimer vos informations.</p></section></div>`}
+function render(){renderSummary();document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));el('view').innerHTML=({journal,foods:foodsPage,activity,charts,profile,backup})[tab]();if(tab==='charts')drawCharts()}
+
+function parseNum(v) {
+    if (v === null || v === undefined) return null;
+
+    const s = String(v).trim().replace(",", ".");
+
+    if (!s || s === "-" || /^traces?$/i.test(s)) {
+        return null;
+    }
+
+    if (/^[<>]/.test(s)) return null;
+
+    const value = Number(s);
+    return Number.isFinite(value) ? value : null;
+}
+
+function normalizeHeader(value) {
+    return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+async function importCiqual(file) {
+
+    if (!window.XLSX) {
+        throw Error("Bibliothèque Excel non chargée.");
+    }
+
+    const data = await file.arrayBuffer();
+    const wb = XLSX.read(data, { type: "array" });
+
+    const sheetName = wb.SheetNames.find(s =>
+        normalizeHeader(s).includes("composition")
+    ) || wb.SheetNames[0];
+
+    const sheet = wb.Sheets[sheetName];
+
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+        header: 1,
+        defval: "",
+        raw: true
+    });
+
+    const headerIndex = rows.findIndex(row =>
+        row.some(cell =>
+            normalizeHeader(cell) === "alim_nom_fr"
+        )
+    );
+
+    if (headerIndex === -1) {
+        throw Error("Ligne des en-têtes Ciqual introuvable.");
+    }
+
+    const headers = rows[headerIndex].map(normalizeHeader);
+
+    const nameH = headers.findIndex(h =>
+        h === "alim_nom_fr"
+    );
+
+    let kcalH = headers.findIndex(h =>
+        h.includes("energie") &&
+        h.includes("kcal") &&
+        h.includes("1169")
+    );
+
+    if (kcalH === -1) {
+        kcalH = headers.findIndex(h =>
+            h.includes("energie") &&
+            h.includes("kcal")
+        );
+    }
+
+    let protH = headers.findIndex(h =>
+        h.startsWith("proteines") &&
+        h.includes("jones")
+    );
+
+    if (protH === -1) {
+        protH = headers.findIndex(h =>
+            h.startsWith("proteines")
+        );
+    }
+
+    const carbH = headers.findIndex(h =>
+        h.startsWith("glucides")
+    );
+
+    const fatH = headers.findIndex(h =>
+        h.startsWith("lipides")
+    );
+
+    console.log("Onglet :", sheetName);
+    console.log("Colonnes disponibles :", headers);
+
+    const columns = {
+        Aliment: nameH,
+        Calories: kcalH,
+        Proteines: protH,
+        Glucides: carbH,
+        Lipides: fatH
+    };
+
+    console.table(columns);
+
+    const missing = Object.entries(columns)
+        .filter(([name, index]) => index === -1)
+        .map(([name]) => name);
+
+    if (missing.length) {
+        throw Error(
+            "Colonnes introuvables : " +
+            missing.join(", ")
+        );
+    }
+
+    const db = rows
+        .slice(headerIndex + 1)
+        .filter(r => String(r[nameH] ?? "").trim())
+        .map(r => ({
+            name: String(r[nameH]).trim(),
+            kcal: parseNum(r[kcalH]),
+            p: parseNum(r[protH]),
+            c: parseNum(r[carbH]),
+            f: parseNum(r[fatH])
+        }));
+
+    if (!db.length) {
+        throw Error("Aucun aliment trouvé.");
+    }
+
+    state.ciqual = db;
+    state.ciqualVersion = "Ciqual 2025";
+
+    if (!save()) {
+        throw Error("Impossible de sauvegarder la base.");
+    }
+
+    render();
+
+    console.log("Exemple d'aliment :", db[0]);
+
+    alert(`${db.length} aliments Ciqual importés.`);
+}
+
+
+function searchFoods(q){q=q.trim().toLocaleLowerCase('fr');if(!q||!state.ciqual.length)return[];return state.ciqual.filter(x=>x.name.toLocaleLowerCase('fr').includes(q)).slice(0,20)}
+function addFood(idx){let f=searchResults[idx],g=Math.max(1,n(el('grams')?.value||100)),m=g/100;day().foods.push({name:f.name,grams:g,kcal:f.kcal*m,p:f.p*m,c:f.c*m,f:f.f*m});save();tab='journal';render()}
+function drawBars(canvasId,labels,values,max){let c=el(canvasId);if(!c)return;let ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);let pad=30,bottom=35,plotH=h-pad-bottom,barW=Math.max(8,(w-pad*2)/Math.max(1,labels.length)*.55),gap=(w-pad*2)/Math.max(1,labels.length);ctx.strokeStyle='#d6e0e5';ctx.fillStyle='#607782';ctx.font='11px system-ui';ctx.textAlign='center';for(let i=0;i<5;i++){let y=pad+plotH*i/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-8,y);ctx.stroke()}values.forEach((v,i)=>{let x=pad+gap*i+gap/2-barW/2,bh=Math.max(0,plotH*v/Math.max(1,max));ctx.fillStyle='#0e7c86';ctx.fillRect(x,pad+plotH-bh,barW,bh);ctx.fillStyle='#607782';ctx.fillText(labels[i],x+barW/2,h-12)})}
+function drawCharts(){let keys=Object.keys(state.days).sort().slice(-14),vals=keys.map(k=>totals(k).kcal);drawBars('calChart',keys.map(k=>k.slice(5)),vals,Math.max(kcalTarget()*1.25,...vals,1));let t=totals(),mac=[t.p*4,t.c*4,t.f*9],sum=mac.reduce((a,b)=>a+b,0),c=el('macroChart');if(c){let ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);let cols=['#0e7c86','#f2a33a','#c4472f'],names=['Protéines','Glucides','Lipides'],x=20,y=25,bw=w-40;mac.forEach((v,i)=>{let yy=y+i*62;ctx.fillStyle='#d6e0e5';ctx.fillRect(x,yy,bw,18);ctx.fillStyle=cols[i];ctx.fillRect(x,yy,bw*(sum?v/sum:0),18);ctx.fillStyle='#12303f';ctx.font='13px system-ui';ctx.fillText(`${names[i]} · ${fmt([t.p,t.c,t.f][i],1)} g`,x,yy-5)})}let wk=Object.keys(state.weights).sort(),wv=wk.map(k=>state.weights[k]);drawBars('weightChart',wk.map(k=>k.slice(5)),wv,Math.max(...wv,1)*1.1)}
+el('prev').onclick=()=>{let d=new Date(date+'T12:00:00');d.setDate(d.getDate()-1);date=d.toISOString().slice(0,10);render()};el('next').onclick=()=>{let d=new Date(date+'T12:00:00');d.setDate(d.getDate()+1);date=d.toISOString().slice(0,10);render()};
+el('tabs').onclick=e=>{let b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}};
+el('view').addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;
+if(b.id==='searchFood'){searchResults=searchFoods(el('foodSearch').value);el('searchOut').innerHTML=searchResults.map((f,i)=>`<div class="food"><div><b>${safe(f.name)}</b><small>${fmt(f.kcal)} kcal · P ${fmt(f.p,1)} g · G ${fmt(f.c,1)} g · L ${fmt(f.f,1)} g / 100 g</small></div><button data-add-ciqual="${i}">Ajouter</button></div>`).join('')||'<p class="sub">Aucun résultat. Vérifiez le nom ou importez la base Ciqual.</p>'}
+if(b.dataset.addCiqual!==undefined)addFood(+b.dataset.addCiqual);
+if(b.dataset.delFood!==undefined){day().foods.splice(+b.dataset.delFood,1);save();render()}
+if(b.id==='saveSteps'){day().steps=Math.max(0,n(el('steps').value));save();render()}
+if(b.id==='addExercise'){let name=el('exerciseName').value.trim();if(name){day().exercise.push({name,min:n(el('exerciseMin').value),kcal:n(el('exerciseKcal').value)});save();render()}}
+if(b.dataset.delEx!==undefined){day().exercise.splice(+b.dataset.delEx,1);save();render()}
+if(b.id==='saveProfile'){let p=state.profile;p.sex=el('sex').value;p.age=n(el('age').value)||40;p.height=n(el('height').value)||170;p.weight=n(el('weight').value)||70;p.goalWeight=n(el('goalWeight').value)||p.weight;p.rate=n(el('rate').value);p.goalP=n(el('goalP').value);p.goalC=n(el('goalC').value);p.goalF=n(el('goalF').value);save();render()}
+if(b.id==='addWeight'){let v=n(el('weightValue').value),k=el('weightDate').value;if(v>0&&k){state.weights[k]=v;state.profile.weight=v;save();render()}}
+if(b.id==='exportBackup'){let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='equilibre-sauvegarde-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+if(b.id==='clearCiqual'&&confirm('Retirer la base Ciqual enregistrée ?')){state.ciqual=[];state.ciqualVersion='';save();render()}
+});
+el('view').addEventListener('change',e=>{if(e.target.id==='ciqualFile'&&e.target.files[0])importCiqual(e.target.files[0]).catch(err=>alert('Import impossible : '+err.message));if(e.target.id==='restoreFile'&&e.target.files[0]){let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.profile||!x.days)throw Error('Fichier de sauvegarde non reconnu');if(confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')){state=x;save();render();el('restoreStatus').textContent='Sauvegarde restaurée.'}}catch(err){alert('Restauration impossible : '+err.message)}};r.readAsText(e.target.files[0])}});
+el('view').addEventListener('input',e=>{if(e.target.id==='quickSearch'){let r=searchFoods(e.target.value).slice(0,8);el('quickResults').innerHTML=r.map(f=>`<div class="food"><div><b>${safe(f.name)}</b><small>${fmt(f.kcal)} kcal / 100 g</small></div></div>`).join('')||'<p class="sub">Aucun résultat.</p>'}});
+window.addEventListener('resize',()=>{if(tab==='charts')drawCharts()});
+render();
+</script>
+</body></html>
