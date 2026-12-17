@@ -77,7 +77,74 @@ el('dateLabel').textContent=new Date(date+'T12:00:00').toLocaleDateString('fr-FR
 el('summary').innerHTML=`<div class="ring"><svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="57" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="65" cy="65" r="57" fill="none" stroke="${left<0?'var(--red)':'var(--accent)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-pr)}"/></svg><div class="center"><strong>${fmt(Math.abs(left))}</strong><small>${left<0?'kcal en trop':'kcal restantes'}</small></div></div><div style="width:100%"><h2>Résumé du jour</h2><div class="stats"><div class="stat"><small>Objectif + activité</small><b>${fmt(target)}</b><small>kcal</small></div><div class="stat"><small>Consommées</small><b>${fmt(t.kcal)}</b><small>kcal</small></div><div class="stat"><small>Activité estimée</small><b>${fmt(burned())}</b><small>kcal</small></div></div><div class="pills" style="margin-top:12px"><span class="pill">Protéines ${fmt(t.p,1)} g</span><span class="pill">Glucides ${fmt(t.c,1)} g</span><span class="pill">Lipides ${fmt(t.f,1)} g</span></div></div>`}
 function macroBars(t){let p=state.profile;return [['Protéines',t.p,p.goalP],['Glucides',t.c,p.goalC],['Lipides',t.f,p.goalF]].map(([name,v,g])=>`<div class="macro"><b>${name}</b><div class="track"><i style="width:${Math.min(100,v/Math.max(1,g)*100)}%"></i></div><span>${fmt(v,1)} / ${fmt(g)} g</span></div>`).join('')}
 function journal(){let d=day(),t=totals();return `<div class="grid"><section class="card span8"><h2>Ajouter un aliment</h2><div class="row"><label class="field" style="flex:3">Rechercher dans Ciqual<input id="foodSearch" placeholder="Ex. pomme, riz cuit, poulet…" autocomplete="off"></label><label class="field">Quantité (g)<input id="grams" type="number" min="1" value="100"></label><button id="searchFood">Rechercher</button></div><div class="note">Importez d'abord la table officielle dans l'onglet « Aliments Ciqual ». Les valeurs sont calculées pour la quantité saisie.</div><div id="searchOut" class="foodlist"></div></section><section class="card span4"><h2>Macros du jour</h2>${macroBars(t)}<p class="note">Objectifs modifiables dans Profil. Les glucides correspondent à la colonne Ciqual disponible.</p></section><section class="card"><h2>Aliments consommés</h2>${d.foods.length?d.foods.map((f,i)=>`<div class="food"><div><b>${safe(f.name)}</b><small>${fmt(f.grams)} g · P ${fmt(f.p,1)} g · G ${fmt(f.c,1)} g · L ${fmt(f.f,1)} g</small></div><div style="text-align:right"><b>${fmt(f.kcal)} kcal</b><br><button class="ghost" data-del-food="${i}">Supprimer</button></div></div>`).join(''):'<p class="sub">Aucun aliment enregistré pour cette journée.</p>'}</section></div>`}
-function foodsPage(){return `<div class="grid"><section class="card span8"><h2>Base officielle Ciqual 2025</h2><p>Chargez le fichier Excel officiel téléchargé depuis l'Anses / Recherche Data Gouv. L'application lit l'onglet « composition nutritionnelle » et conserve une version allégée des aliments sur cet appareil.</p><div class="row"><label class="field">Fichier Ciqual (.xlsx ou .xls)<input type="file" id="ciqualFile" accept=".xlsx,.xls"></label><button class="secondary" id="clearCiqual">Retirer la base</button></div><div id="ciqualStatus" class="status">${state.ciqual.length?`${fmt(state.ciqual.length)} aliments Ciqual enregistrés (${safe(state.ciqualVersion||'version non précisée')}).`:'Aucune base Ciqual importée pour le moment.'}</div><p class="note">Téléchargement officiel : <a href="https://entrepot.recherche.data.gouv.fr/dataset.xhtml?persistentId=doi:10.57745/RDMHWY" target="_blank" rel="noopener">Table Ciqual 2025 — Recherche Data Gouv</a>. Source à citer : Anses. 2025. Table de composition nutritionnelle des aliments Ciqual.</p></section><section class="card span4"><h2>Recherche rapide</h2><label class="field">Nom de l'aliment<input id="quickSearch" placeholder="Commencez à taper…"></label><div id="quickResults" class="foodlist"></div></section><section class="card"><h2>Comment sont utilisées les données ?</h2><p class="sub">Les valeurs de la table sont généralement exprimées pour 100 g de partie comestible. Les quantités ajoutées au journal sont recalculées au prorata du poids saisi. Les valeurs absentes ou non quantifiées restent à zéro dans les totaux et ne doivent pas être interprétées comme une absence réelle du nutriment.</p></section></div>`}
+
+function foodsPage() {
+    return `
+    <div class="grid">
+
+        <section class="card span6">
+            <h2>Base officielle Ciqual 2025</h2>
+
+            <div style="
+                font-size:36px;
+                font-weight:800;
+                color:var(--accent);
+                margin:15px 0;
+            ">
+                ${fmt(state.ciqual.length)} aliments
+            </div>
+
+            <div class="status">
+                ${state.ciqual.length
+                    ? "✓ Base nutritionnelle intégrée"
+                    : "Chargement de la base Ciqual..."}
+            </div>
+
+            <p class="sub">
+                Chargement automatique de la base
+                officielle Ciqual 2025.
+                Aucun import Excel nécessaire.
+            </p>
+
+            <p class="note">
+                Source : Anses, Table Ciqual 2025.
+                <a href="https://ciqual.anses.fr/"
+                   target="_blank"
+                   rel="noopener">
+                    Site officiel
+                </a>
+            </p>
+        </section>
+
+        <section class="card span6">
+            <h2>Recherche nutritionnelle</h2>
+
+            <label class="field">
+                Nom de l'aliment
+                <input
+                    id="quickSearch"
+                    type="search"
+                    placeholder="Ex. poulet, riz, pomme..."
+                    autocomplete="off"
+                >
+            </label>
+
+            <div id="quickResults"
+                 class="foodlist"></div>
+        </section>
+
+        <section class="card">
+            <h2>Informations nutritionnelles</h2>
+            <p class="sub">
+                Les valeurs sont exprimées pour
+                100 g de partie comestible.
+                Les valeurs manquantes ne doivent
+                pas être interprétées comme nulles.
+            </p>
+        </section>
+
+    </div>`;
+}
 function activity(){let d=day();return `<div class="grid"><section class="card span6"><h2>Pas quotidiens</h2><div class="row"><label class="field">Nombre de pas<input id="steps" type="number" min="0" value="${n(d.steps)}"></label><button id="saveSteps">Enregistrer</button></div><p class="sub">Estimation énergétique indicative : environ 0,04 kcal par pas, ajustée au poids du profil.</p></section><section class="card span6"><h2>Ajouter un exercice</h2><div class="row"><label class="field">Activité<input id="exerciseName" placeholder="Marche, vélo, natation…"></label><label class="field">Durée (min)<input id="exerciseMin" type="number" min="1" value="30"></label><label class="field">Calories estimées<input id="exerciseKcal" type="number" min="0" value="120"></label><button id="addExercise">Ajouter</button></div></section><section class="card"><h2>Activités enregistrées</h2>${d.exercise.length?d.exercise.map((x,i)=>`<div class="food"><div><b>${safe(x.name)}</b><small>${fmt(x.min)} minutes</small></div><div>${fmt(x.kcal)} kcal <button class="ghost" data-del-ex="${i}">Supprimer</button></div></div>`).join(''):'<p class="sub">Aucun exercice enregistré.</p>'}</section></div>`}
 function charts(){let keys=Object.keys(state.days).sort().slice(-14),vals=keys.map(k=>({date:k,...totals(k)}));return `<div class="grid"><section class="card span6"><h2>Calories consommées — 14 derniers jours</h2><canvas id="calChart" height="230"></canvas><p class="note">Les journées sans saisie ne sont pas représentées.</p></section><section class="card span6"><h2>Répartition des macros — aujourd'hui</h2><canvas id="macroChart" height="230"></canvas></section><section class="card"><h2>Évolution du poids</h2><div class="row"><label class="field">Date<input type="date" id="weightDate" value="${date}"></label><label class="field">Poids (kg)<input type="number" step=".1" id="weightValue" placeholder="ex. 78,5"></label><button id="addWeight">Enregistrer la pesée</button></div><canvas id="weightChart" height="230"></canvas><div class="sub">${Object.keys(state.weights).length} pesée(s) enregistrée(s). Objectif : ${fmt(state.profile.goalWeight,1)} kg.</div></section></div>`}
 function profile(){let p=state.profile;return `<div class="grid"><section class="card span8"><h2>Profil et objectifs</h2><div class="fieldgrid"><label class="field">Sexe<select id="sex"><option value="m" ${p.sex==='m'?'selected':''}>Homme</option><option value="f" ${p.sex==='f'?'selected':''}>Femme</option></select></label><label class="field">Âge<input id="age" type="number" value="${p.age}"></label><label class="field">Taille (cm)<input id="height" type="number" value="${p.height}"></label><label class="field">Poids actuel (kg)<input id="weight" type="number" step=".1" value="${p.weight}"></label><label class="field">Poids objectif (kg)<input id="goalWeight" type="number" step=".1" value="${p.goalWeight}"></label><label class="field">Rythme souhaité<select id="rate"><option value=".25" ${p.rate==.25?'selected':''}>Doux : 0,25 kg/semaine</option><option value=".5" ${p.rate==.5?'selected':''}>Modéré : 0,5 kg/semaine</option><option value=".75" ${p.rate==.75?'selected':''}>Soutenu : 0,75 kg/semaine</option></select></label><label class="field">Protéines (g/j)<input id="goalP" type="number" value="${p.goalP}"></label><label class="field">Glucides (g/j)<input id="goalC" type="number" value="${p.goalC}"></label><label class="field">Lipides (g/j)<input id="goalF" type="number" value="${p.goalF}"></label></div><p><button id="saveProfile">Enregistrer le profil</button></p></section><section class="card span4"><h2>Budget estimé</h2><div style="font-size:32px;font-weight:800">${fmt(kcalTarget())} kcal</div><p class="sub">Estimation basée sur Mifflin-St Jeor avec un facteur d'activité sédentaire, puis ajustée selon le rythme choisi. À personnaliser avec prudence.</p></section></div>`}
