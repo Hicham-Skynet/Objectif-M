@@ -251,7 +251,42 @@ if(b.id==='clearCiqual'&&confirm('Retirer la base Ciqual enregistrée ?')){state
 });
 el('view').addEventListener('change',e=>{if(e.target.id==='ciqualFile'&&e.target.files[0])importCiqual(e.target.files[0]).catch(err=>alert('Import impossible : '+err.message));if(e.target.id==='restoreFile'&&e.target.files[0]){let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.profile||!x.days)throw Error('Fichier de sauvegarde non reconnu');if(confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')){state=x;save();render();el('restoreStatus').textContent='Sauvegarde restaurée.'}}catch(err){alert('Restauration impossible : '+err.message)}};r.readAsText(e.target.files[0])}});
 el('view').addEventListener('input',e=>{if(e.target.id==='quickSearch'){let r=searchFoods(e.target.value).slice(0,8);el('quickResults').innerHTML=r.map(f=>`<div class="food"><div><b>${safe(f.name)}</b><small>${fmt(f.kcal)} kcal / 100 g</small></div></div>`).join('')||'<p class="sub">Aucun résultat.</p>'}});
-window.addEventListener('resize',()=>{if(tab==='charts')drawCharts()});
+
+window.addEventListener('resize', () => {
+    if (tab === 'charts') drawCharts();
+});
+
+async function loadCiqual() {
+    try {
+        const response = await fetch("./ciqual.json");
+
+        if (!response.ok) {
+            throw new Error("Base Ciqual inaccessible");
+        }
+
+        const foods = await response.json();
+
+        if (!Array.isArray(foods) || !foods.length) {
+            throw new Error("Base Ciqual invalide");
+        }
+
+        state.ciqual = foods;
+        state.ciqualVersion = "Ciqual 2025";
+
+        save();
+        render();
+
+        console.log(
+            `${foods.length} aliments Ciqual chargés`
+        );
+
+    } catch (error) {
+        console.error("Erreur Ciqual :", error);
+    }
+}
+
 render();
+loadCiqual();
+
 </script>
 </body></html>
