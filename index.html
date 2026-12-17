@@ -306,6 +306,7 @@ function normalizeSearch(text) {
         .trim();
 }
 
+
 function searchFoods(q) {
     q = normalizeSearch(q);
 
@@ -313,23 +314,45 @@ function searchFoods(q) {
 
     const words = q.split(/\s+/);
 
+    function score(food) {
+        const name = normalizeSearch(food.name);
+        let points = 0;
+
+        // Correspondance exacte
+        if (name === q) points += 1000;
+
+        // Le nom commence par le terme recherché
+        if (name.startsWith(q + ",")) points += 500;
+        if (name.startsWith(q + " ")) points += 400;
+
+        // Correspondance avec un mot entier
+        const tokens = name.split(/[^a-z0-9]+/);
+
+        if (tokens.includes(q)) points += 100;
+
+        // Tous les mots recherchés sont présents
+        if (words.every(w => tokens.includes(w))) {
+            points += 50;
+        }
+
+        // Favoriser les noms simples
+        points -= name.length * 0.2;
+
+        return points;
+    }
+
     return state.ciqual
         .filter(food => {
             const name = normalizeSearch(food.name);
-            return words.every(word => name.includes(word));
+            return words.every(w => name.includes(w));
         })
-        .sort((a, b) => {
-            const rank = food => {
-                const name = normalizeSearch(food.name);
-                return name === q ? 0 :
-                       name.startsWith(q) ? 1 : 2;
-            };
-
-            return rank(a) - rank(b) ||
-                   a.name.localeCompare(b.name, "fr");
-        })
-        .slice(0, 30);
+        .sort((a, b) =>
+            score(b) - score(a) ||
+            a.name.localeCompare(b.name, "fr")
+        )
+        .slice(0, 60);
 }
+
 function addFood(idx){let f=searchResults[idx],g=Math.max(1,n(el('grams')?.value||100)),m=g/100;day().foods.push({name:f.name,grams:g,kcal:f.kcal*m,p:f.p*m,c:f.c*m,f:f.f*m});save();tab='journal';render()}
 function drawBars(canvasId,labels,values,max){let c=el(canvasId);if(!c)return;let ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);let pad=30,bottom=35,plotH=h-pad-bottom,barW=Math.max(8,(w-pad*2)/Math.max(1,labels.length)*.55),gap=(w-pad*2)/Math.max(1,labels.length);ctx.strokeStyle='#d6e0e5';ctx.fillStyle='#607782';ctx.font='11px system-ui';ctx.textAlign='center';for(let i=0;i<5;i++){let y=pad+plotH*i/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-8,y);ctx.stroke()}values.forEach((v,i)=>{let x=pad+gap*i+gap/2-barW/2,bh=Math.max(0,plotH*v/Math.max(1,max));ctx.fillStyle='#0e7c86';ctx.fillRect(x,pad+plotH-bh,barW,bh);ctx.fillStyle='#607782';ctx.fillText(labels[i],x+barW/2,h-12)})}
 function drawCharts(){let keys=Object.keys(state.days).sort().slice(-14),vals=keys.map(k=>totals(k).kcal);drawBars('calChart',keys.map(k=>k.slice(5)),vals,Math.max(kcalTarget()*1.25,...vals,1));let t=totals(),mac=[t.p*4,t.c*4,t.f*9],sum=mac.reduce((a,b)=>a+b,0),c=el('macroChart');if(c){let ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);let cols=['#0e7c86','#f2a33a','#c4472f'],names=['Protéines','Glucides','Lipides'],x=20,y=25,bw=w-40;mac.forEach((v,i)=>{let yy=y+i*62;ctx.fillStyle='#d6e0e5';ctx.fillRect(x,yy,bw,18);ctx.fillStyle=cols[i];ctx.fillRect(x,yy,bw*(sum?v/sum:0),18);ctx.fillStyle='#12303f';ctx.font='13px system-ui';ctx.fillText(`${names[i]} · ${fmt([t.p,t.c,t.f][i],1)} g`,x,yy-5)})}let wk=Object.keys(state.weights).sort(),wv=wk.map(k=>state.weights[k]);drawBars('weightChart',wk.map(k=>k.slice(5)),wv,Math.max(...wv,1)*1.1)}
